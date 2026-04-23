@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mercari 在庫管理ツール</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', sans-serif;
+            background: #f0f2f5;
+            color: #333;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 480px;
+            width: 100%;
+            padding: 30px 20px;
+            text-align: center;
+        }
+
+        .header { margin-bottom: 36px; }
+
+        .header .logo {
+            width: 64px;
+            height: 64px;
+            background: #e53935;
+            border-radius: 18px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 16px rgba(229, 57, 53, 0.3);
+        }
+
+        .header .logo svg { width: 36px; height: 36px; fill: #fff; }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: #222;
+            margin-bottom: 6px;
+        }
+
+        .header p { font-size: 13px; color: #999; }
+
+        .card {
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.06);
+            padding: 32px 28px;
+            margin-bottom: 20px;
+        }
+
+        .btn-start {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #e53935, #ff5722);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.25s;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-start:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(229, 57, 53, 0.35);
+        }
+
+        .btn-start:active { transform: translateY(0); }
+
+        .btn-start:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-stop {
+            display: none;
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            background: #fff;
+            color: #e53935;
+            border: 2px solid #e53935;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+
+        .btn-stop:hover {
+            background: #ffebee;
+        }
+
+        .btn-stop.active { display: block; }
+
+        .btn-stop:disabled {
+            border-color: #ccc;
+            color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .btn-start .spinner {
+            display: none;
+            width: 18px;
+            height: 18px;
+            border: 2.5px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+
+        .btn-start.loading .spinner { display: inline-block; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .progress-section { display: none; margin-top: 24px; }
+        .progress-section.active { display: block; }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 6px;
+            background: #e8e8e8;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #e53935, #ff7043);
+            border-radius: 3px;
+            transition: width 0.5s ease;
+            width: 0%;
+        }
+
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .status-text {
+            font-size: 13px;
+            color: #888;
+            min-height: 20px;
+        }
+
+        .percent-text {
+            font-size: 14px;
+            font-weight: 700;
+            color: #e53935;
+            min-width: 42px;
+            text-align: right;
+        }
+
+        /* Popup Overlay */
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .overlay.active { display: flex; }
+
+        .popup {
+            background: #fff;
+            border-radius: 20px;
+            padding: 40px 36px;
+            max-width: 380px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            animation: popIn 0.35s ease;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.85); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .popup .icon-circle {
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .popup .icon-circle.success { background: #e8f5e9; }
+        .popup .icon-circle.error { background: #ffebee; }
+        .popup .icon-circle svg { width: 36px; height: 36px; }
+
+        .popup h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+        .popup h2.success { color: #2e7d32; }
+        .popup h2.error { color: #c62828; }
+
+        .popup .count {
+            font-size: 36px;
+            font-weight: 800;
+            color: #e53935;
+            margin: 12px 0;
+        }
+
+        .popup .count span { font-size: 14px; font-weight: 500; color: #888; }
+
+        .popup p {
+            font-size: 13px;
+            color: #888;
+            margin-bottom: 8px;
+            line-height: 1.6;
+        }
+
+        .popup .error-msg {
+            font-size: 12px;
+            color: #c62828;
+            background: #ffebee;
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin: 12px 0;
+            word-break: break-all;
+            text-align: left;
+        }
+
+        .btn-popup {
+            margin-top: 20px;
+            padding: 12px 32px;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: linear-gradient(135deg, #e53935, #ff5722);
+            color: #fff;
+        }
+
+        .btn-popup:hover {
+            box-shadow: 0 4px 12px rgba(229, 57, 53, 0.3);
+        }
+
+        .footer { margin-top: 20px; font-size: 11px; color: #ccc; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">
+                <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l7.59-7.59L21 8l-9 9z"/></svg>
+            </div>
+            <h1>Mercari 在庫管理</h1>
+            <p>在庫データを自動取得して Google Sheets に書き出します</p>
+        </div>
+
+        <div class="card">
+            <button class="btn-start" id="startBtn" onclick="startExtraction()">
+                <span class="spinner"></span>
+                抽出開始
+            </button>
+
+            <button class="btn-stop" id="stopBtn" onclick="stopExtraction()">
+                停止して保存
+            </button>
+
+            <div class="progress-section" id="progressSection">
+                <div class="progress-info">
+                    <div class="status-text" id="statusText">準備中...</div>
+                    <div class="percent-text" id="percentText">0%</div>
+                </div>
+                <div class="progress-bar-container">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">Mercari Inventory Tracker v1.0</div>
+    </div>
+
+    <div class="overlay" id="overlay">
+        <div class="popup" id="popup"></div>
+    </div>
+
+    <script>
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.appendChild(document.createTextNode(str));
+            return div.innerHTML;
+        }
+
+        function showPopup(success, message, count) {
+            const popup = document.getElementById('popup');
+            const overlay = document.getElementById('overlay');
+
+            if (success) {
+                popup.innerHTML = `
+                    <div class="icon-circle success">
+                        <svg viewBox="0 0 24 24" fill="#2e7d32"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    </div>
+                    <h2 class="success">完了しました！</h2>
+                    <div class="count">${count}<span> 件</span></div>
+                    <p>商品データを Google Sheets に<br>書き込みました</p>
+                    <button class="btn-popup" onclick="closePopup()">OK</button>
+                `;
+            } else {
+                popup.innerHTML = `
+                    <div class="icon-circle error">
+                        <svg viewBox="0 0 24 24" fill="#c62828"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+                    </div>
+                    <h2 class="error">エラー</h2>
+                    <div class="error-msg">${escapeHtml(message)}</div>
+                    <button class="btn-popup" onclick="closePopup()">閉じる</button>
+                `;
+            }
+
+            overlay.classList.add('active');
+        }
+
+        function closePopup() {
+            document.getElementById('overlay').classList.remove('active');
+            resetForm();
+        }
+
+        function resetForm() {
+            const btn = document.getElementById('startBtn');
+            btn.disabled = false;
+            btn.classList.remove('loading');
+            document.getElementById('stopBtn').classList.remove('active');
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('progressSection').classList.remove('active');
+            document.getElementById('statusText').textContent = '準備中...';
+            document.getElementById('percentText').textContent = '0%';
+            const bar = document.getElementById('progressBar');
+            bar.style.width = '0%';
+            bar.style.background = '';
+        }
+
+        function stopExtraction() {
+            const stopBtn = document.getElementById('stopBtn');
+            stopBtn.disabled = true;
+            stopBtn.textContent = '停止中...';
+            document.getElementById('statusText').textContent = '停止リクエスト送信中...';
+            fetch('/api/stop', { method: 'POST' }).catch(() => {});
+        }
+
+        function startExtraction() {
+            const btn = document.getElementById('startBtn');
+            btn.disabled = true;
+            btn.classList.add('loading');
+            document.getElementById('stopBtn').classList.add('active');
+            document.getElementById('progressSection').classList.add('active');
+            document.getElementById('statusText').textContent = '処理を開始します...';
+
+            fetch('/api/extract', { method: 'POST' })
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(data => { throw new Error(data.error || 'Unknown error'); });
+                }
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                function processStream() {
+                    reader.read().then(({ done, value }) => {
+                        if (done) return;
+                        buffer += decoder.decode(value, { stream: true });
+                        const lines = buffer.split('\n');
+                        buffer = lines.pop();
+                        for (const line of lines) {
+                            if (line.startsWith('data: ')) {
+                                try {
+                                    handleMessage(JSON.parse(line.substring(6)));
+                                } catch (e) {}
+                            }
+                        }
+                        processStream();
+                    }).catch(err => {
+                        showPopup(false, 'ストリーム接続エラー: ' + err.message, 0);
+                    });
+                }
+                processStream();
+            })
+            .catch(err => { showPopup(false, err.message, 0); });
+        }
+
+        function handleMessage(data) {
+            const bar = document.getElementById('progressBar');
+            const pct = data.percent || 0;
+            if (data.type === 'progress') {
+                document.getElementById('statusText').textContent = data.message;
+                document.getElementById('percentText').textContent = pct + '%';
+                bar.style.width = pct + '%';
+            } else if (data.type === 'complete') {
+                bar.style.width = '100%';
+                document.getElementById('percentText').textContent = '100%';
+                document.getElementById('statusText').textContent = data.message;
+                showPopup(true, data.message, data.count || 0);
+            } else if (data.type === 'error') {
+                bar.style.width = '100%';
+                bar.style.background = '#e53935';
+                document.getElementById('percentText').textContent = 'エラー';
+                showPopup(false, data.message, 0);
+            }
+        }
+    </script>
+</body>
+</html>
